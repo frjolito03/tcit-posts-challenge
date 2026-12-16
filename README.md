@@ -5,7 +5,7 @@ Solución al challenge técnico de TCIT: una aplicación para crear, listar, fil
 | Carpeta   | Stack                                   | Estado      |
 | --------- | --------------------------------------- | ----------- |
 | `server/` | Node.js 22, Express 5, PostgreSQL 16    | ✅ Listo     |
-| `client/` | React + Redux Toolkit                   | En progreso |
+| `client/` | React 19, Redux Toolkit, Vite           | ✅ Listo     |
 
 ## Cómo levantar todo en local
 
@@ -55,6 +55,18 @@ npm run dev
    ```
 3. En `server/`, copia `.env.example` a `.env` y pon tu contraseña en `DATABASE_URL` y `TEST_DATABASE_URL`.
 4. `npm install` y `npm run dev`.
+
+### Frontend (cualquier opción)
+
+Con la API corriendo en http://localhost:3001, en otra terminal:
+
+```bash
+cd client
+npm install
+npm run dev
+```
+
+Abre http://localhost:5173. Vite redirige `/api` a `http://localhost:3001`, así que no hace falta configurar CORS ni variables. Para apuntar a otra API, copia `client/.env.example` a `client/.env` y define `VITE_API_URL`.
 
 ### Datos de la base
 
@@ -134,6 +146,27 @@ Decisiones:
 - **Migraciones SQL versionadas** que se aplican solas al arrancar.
 - **Express 5**, que propaga los errores de handlers `async` sin envoltorios extra.
 
+## Arquitectura del cliente
+
+```
+client/src/
+├── main.jsx                  Crea el store con el adaptador HTTP y monta la app
+├── App.jsx                   Pide la lista una vez y compone Filtro, Lista y Formulario
+├── app/store.js              configureStore; la API se inyecta como extraArgument del thunk
+├── api/postsApi.js           Adaptador HTTP: { list, create, remove }, único punto con fetch
+└── features/posts/
+    ├── postsSlice.js         Estado, thunks y selectores (filtro local memoizado)
+    └── components/           PostFilter, PostList, PostForm, ActionError
+```
+
+Decisiones:
+
+- **Un solo GET por carga**: `fetchPosts` usa `condition` y solo corre si la lista no se ha pedido (o falló), así ni el doble montaje de `StrictMode` ni otros renders repiten la petición.
+- **Crear y eliminar actualizan el store con la respuesta de la API** (el post creado o eliminado), sin volver a pedir la lista.
+- **Filtro por nombre local**: se aplica al pulsar *Buscar* con un selector memoizado sobre los posts ya cargados; no llama al servidor.
+- **API inyectada** en el store: los thunks no conocen `fetch`, y los tests usan un doble con la misma interfaz.
+- Estados de carga, vacío y error (con *Reintentar* para la lista y aviso descartable para crear/eliminar).
+
 ## Tests
 
 ```bash
@@ -142,4 +175,11 @@ npm test                                   # pruebas HTTP y de validación
 TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/tcit_posts_test npm test   # + integración con Postgres
 ```
 
-`docker compose up -d db` crea también la base `tcit_posts_test`. GitHub Actions corre lint y todas las pruebas, incluidas las de integración, en cada push.
+```bash
+cd client
+npm test                                   # Vitest + Testing Library
+```
+
+Los tests del cliente renderizan la app con `StrictMode` y verifican, entre otras cosas, que la lista se pide **una sola vez** aunque se cree, filtre y elimine.
+
+`docker compose up -d db` crea también la base `tcit_posts_test`. GitHub Actions corre lint, pruebas (incluidas las de integración) y el build del cliente en cada push.
