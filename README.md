@@ -7,22 +7,82 @@ Solución al challenge técnico de TCIT: una aplicación para crear, listar, fil
 | `server/` | Node.js 22, Express 5, PostgreSQL 16    | ✅ Listo     |
 | `client/` | React + Redux Toolkit                   | En progreso |
 
-## Arranque rápido
+## Cómo levantar todo en local
+
+### Requisitos
+
+| Herramienta        | Versión | Para qué                         | Descarga |
+| ------------------ | ------- | -------------------------------- | -------- |
+| Git                | 2.x     | clonar el repo                   | https://git-scm.com/downloads |
+| Node.js            | 20 o 22 | API y cliente                    | https://nodejs.org (LTS) |
+| Docker Desktop     | 4.x     | PostgreSQL sin instalarlo a mano | https://www.docker.com/products/docker-desktop |
+
+> En Windows, Docker Desktop pide activar WSL 2 la primera vez; acepta y reinicia. Ábrelo y espera a que diga *Engine running* antes de seguir.
+
+### Opción A: todo con Docker (un comando)
 
 ```bash
-# Postgres + API en http://localhost:3001
+git clone https://github.com/frjolito03/tcit-posts-challenge.git
+cd tcit-posts-challenge
 docker compose up --build
 ```
 
-O en local, con Postgres corriendo:
+Levanta PostgreSQL 16 (puerto 5432) y la API (http://localhost:3001). La API crea las tablas sola al arrancar. Prueba: abre http://localhost:3001/api/health y debe responder `{"status":"ok"}`.
+
+Para detener: `Ctrl + C` y luego `docker compose down`. Para borrar también los datos: `docker compose down -v`.
+
+### Opción B: Postgres en Docker y la API con Node (recomendada para desarrollar)
 
 ```bash
+# 1. Base de datos (queda corriendo en segundo plano)
 docker compose up -d db
+
+# 2. API
 cd server
-cp .env.example .env
 npm install
-npm run dev        # aplica migraciones y levanta la API con recarga
+npm run dev
 ```
+
+`npm run dev` aplica las migraciones y deja la API en http://localhost:3001 con recarga automática. No hace falta archivo `.env`: los valores por defecto ya apuntan al Postgres de `docker compose`. Si quieres cambiarlos, copia `.env.example` a `.env` (`copy .env.example .env` en PowerShell, `cp .env.example .env` en bash).
+
+### Opción C: sin Docker (PostgreSQL instalado en Windows)
+
+1. Instala PostgreSQL 16 desde https://www.postgresql.org/download/windows/ y anota la contraseña del usuario `postgres`.
+2. Crea las bases desde *SQL Shell (psql)*:
+   ```sql
+   CREATE DATABASE tcit_posts;
+   CREATE DATABASE tcit_posts_test;
+   ```
+3. En `server/`, copia `.env.example` a `.env` y pon tu contraseña en `DATABASE_URL` y `TEST_DATABASE_URL`.
+4. `npm install` y `npm run dev`.
+
+### Datos de la base
+
+| Parámetro  | Valor          |
+| ---------- | -------------- |
+| Host       | `localhost`    |
+| Puerto     | `5432`         |
+| Usuario    | `postgres`     |
+| Contraseña | `postgres`     |
+| Base       | `tcit_posts` (app) y `tcit_posts_test` (tests) |
+
+Para mirar la tabla: `docker compose exec db psql -U postgres -d tcit_posts -c "SELECT * FROM posts;"`
+
+### Probar la API a mano
+
+```bash
+curl http://localhost:3001/api/posts
+curl -X POST http://localhost:3001/api/posts -H "Content-Type: application/json" -d "{\"name\":\"Hola\",\"description\":\"Mi primer post\"}"
+curl -X DELETE http://localhost:3001/api/posts/1
+```
+
+En PowerShell usa `curl.exe` en vez de `curl`, o `Invoke-RestMethod http://localhost:3001/api/posts`.
+
+### Problemas comunes
+
+- **`port is already allocated` / puerto 5432 ocupado**: ya tienes otro PostgreSQL corriendo. Detén ese servicio o cambia el puerto en `docker-compose.yml` (`"5433:5432"`) y en `DATABASE_URL`.
+- **`ECONNREFUSED 127.0.0.1:5432`**: la base no está arriba. Revisa `docker compose ps` y que Docker Desktop esté abierto.
+- **`password authentication failed`**: la contraseña de `DATABASE_URL` no coincide con la de tu Postgres.
 
 ## API
 
