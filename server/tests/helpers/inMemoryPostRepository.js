@@ -1,4 +1,4 @@
-// Doble de prueba con la misma interfaz que el repositorio real.
+// Adaptador en memoria del puerto postRepository (para tests).
 function createInMemoryPostRepository(seed = []) {
   let posts = [...seed];
   let nextId = posts.reduce((max, p) => Math.max(max, p.id), 0) + 1;

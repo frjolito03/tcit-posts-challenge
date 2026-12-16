@@ -4,9 +4,10 @@
  */
 const request = require('supertest');
 const { Pool } = require('pg');
-const { createApp } = require('../src/app');
-const { migrate } = require('../src/db/migrate');
-const { createPostRepository } = require('../src/repositories/postRepository');
+const { createApp } = require('../src/infrastructure/http/app');
+const { migrate } = require('../src/infrastructure/persistence/migrate');
+const { createPostgresPostRepository } = require('../src/infrastructure/persistence/postgresPostRepository');
+const { createPostService } = require('../src/application/postService');
 
 const url = process.env.TEST_DATABASE_URL;
 const describeDb = url ? describe : describe.skip;
@@ -18,7 +19,7 @@ describeDb('API /api/posts con PostgreSQL', () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: url });
     await migrate(pool, { log: () => {} });
-    app = createApp({ postRepository: createPostRepository(pool) });
+    app = createApp({ postService: createPostService(createPostgresPostRepository(pool)) });
   });
 
   beforeEach(() => pool.query('TRUNCATE posts RESTART IDENTITY'));

@@ -49,28 +49,29 @@ Errores, siempre con la misma forma:
 
 Validación: `name` (1–100) y `description` (1–500) son texto obligatorio; se recortan espacios. `id` debe ser entero positivo.
 
-## Arquitectura del servidor
+## Arquitectura del servidor (hexagonal, versión simple)
 
 ```
-server/
-├── db/migrations/        SQL versionado (tabla schema_migrations)
-├── src/
-│   ├── app.js            Express: helmet, CORS, JSON, rutas, errores
-│   ├── server.js         Migra, levanta y apaga de forma ordenada
-│   ├── config.js         Variables de entorno
-│   ├── routes/           Definición de endpoints
-│   ├── controllers/      Orquestan validación → repositorio → respuesta
-│   ├── validators/       Reglas de entrada
-│   ├── repositories/     Único punto con SQL; mapea snake_case → camelCase
-│   └── middleware/       404 y manejador de errores centralizado
-└── tests/                Jest + Supertest
+server/src/
+├── domain/                    Reglas de negocio puras (sin Express ni SQL)
+│   ├── post.js                Validación y normalización de un Post
+│   └── errors.js              ValidationError, NotFoundError
+├── application/
+│   └── postService.js         Casos de uso: listar, crear, eliminar (usa el puerto postRepository)
+├── infrastructure/            Adaptadores
+│   ├── http/                  Entrada: Express (rutas, CORS, helmet, manejo de errores)
+│   └── persistence/           Salida: PostgreSQL (pool, migraciones, repositorio)
+├── config.js                  Variables de entorno
+└── server.js                  Punto de composición: une adaptadores y casos de uso
 ```
+
+El flujo es siempre `HTTP → postService → postRepository → PostgreSQL`. El dominio y los casos de uso no conocen Express ni `pg`, así que el repositorio se puede cambiar (los tests usan uno en memoria) sin tocar la lógica.
 
 Decisiones:
 
-- **Inyección del repositorio** en `createApp`: la capa HTTP se prueba sin base de datos y el SQL se prueba contra Postgres real.
-- **SQL parametrizado** con `pg`, sin ORM: el modelo es pequeño y así las consultas quedan explícitas.
-- **`RETURNING`** en `INSERT` y `DELETE` para devolver el registro creado o eliminado en una sola consulta.
+- **Un solo servicio y un puerto**, sin clases ni contenedor de dependencias: lo justo para el alcance del challenge.
+- **SQL parametrizado** con `pg`, sin ORM. `RETURNING` devuelve el post creado o eliminado en una sola consulta, y el alias `created_at AS "createdAt"` entrega camelCase.
+- **Migraciones SQL versionadas** que se aplican solas al arrancar.
 - **Express 5**, que propaga los errores de handlers `async` sin envoltorios extra.
 
 ## Tests

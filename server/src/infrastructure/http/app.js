@@ -1,14 +1,10 @@
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
-const { createPostsRouter } = require('./routes/posts');
-const { notFound, errorHandler } = require('./middleware/errorHandler');
+const { createPostsRouter } = require('./postsRouter');
+const { notFound, errorHandler } = require('./errorHandler');
 
-/**
- * Construye la app Express. El repositorio se inyecta para poder
- * probar la capa HTTP sin base de datos.
- */
-function createApp({ postRepository, corsOrigin = '*' }) {
+function createApp({ postService, corsOrigin = '*' }) {
   const app = express();
 
   app.disable('x-powered-by');
@@ -17,7 +13,7 @@ function createApp({ postRepository, corsOrigin = '*' }) {
   app.use(express.json({ limit: '10kb' }));
 
   app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
-  app.use('/api/posts', createPostsRouter(postRepository));
+  app.use('/api/posts', createPostsRouter(postService));
 
   app.use(notFound);
   app.use(errorHandler);

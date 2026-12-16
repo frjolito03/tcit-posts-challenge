@@ -1,8 +1,9 @@
 const request = require('supertest');
-const { createApp } = require('../src/app');
+const { createApp } = require('../src/infrastructure/http/app');
+const { createPostService } = require('../src/application/postService');
 const { createInMemoryPostRepository } = require('./helpers/inMemoryPostRepository');
 
-describe('API /api/posts (capa HTTP)', () => {
+describe('API /api/posts (HTTP + casos de uso, repositorio en memoria)', () => {
   let app;
   let repo;
 
@@ -10,7 +11,7 @@ describe('API /api/posts (capa HTTP)', () => {
     repo = createInMemoryPostRepository([
       { id: 1, name: 'Primero', description: 'Desc 1', createdAt: '2026-01-01T00:00:00.000Z' },
     ]);
-    app = createApp({ postRepository: repo });
+    app = createApp({ postService: createPostService(repo) });
   });
 
   describe('GET /api/posts', () => {
@@ -88,7 +89,7 @@ describe('API /api/posts (capa HTTP)', () => {
 
   it('responde 500 genérico si falla el repositorio', async () => {
     const failing = { ...repo, findAll: async () => { throw new Error('db caída'); } };
-    const res = await request(createApp({ postRepository: failing })).get('/api/posts').expect(500);
+    const res = await request(createApp({ postService: createPostService(failing) })).get('/api/posts').expect(500);
     expect(res.body.error.message).toBe('Error interno del servidor');
   });
 

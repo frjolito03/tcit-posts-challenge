@@ -1,7 +1,8 @@
+// Adaptador de salida: implementa el puerto postRepository sobre PostgreSQL.
 // Única capa que conoce SQL y snake_case. Hacia afuera todo es camelCase.
 const COLUMNS = 'id, name, description, created_at AS "createdAt"';
 
-function createPostRepository(db) {
+function createPostgresPostRepository(db) {
   return {
     async findAll() {
       const { rows } = await db.query(
@@ -27,4 +28,4 @@ function createPostRepository(db) {
   };
 }
 
-module.exports = { createPostRepository };
+module.exports = { createPostgresPostRepository };

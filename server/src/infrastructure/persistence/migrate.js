@@ -1,7 +1,7 @@
 const fs = require('fs/promises');
 const path = require('path');
 
-const MIGRATIONS_DIR = path.join(__dirname, '..', '..', 'db', 'migrations');
+const MIGRATIONS_DIR = path.join(__dirname, '..', '..', '..', 'db', 'migrations');
 
 /**
  * Aplica en orden las migraciones .sql pendientes y las registra en schema_migrations.
